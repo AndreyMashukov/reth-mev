@@ -80,40 +80,16 @@ All methods live in the `mev` namespace, gated by `--enable-mev` (default `true`
 | `mev_searchFlashArbitrage` | blocking | Per-route binary-search over flash-borrow amount, parallel via rayon. Honoured deadline returns best-so-far. |
 | `mev_searchSandwich` | blocking | Classical sandwich: front (binary search) → committed victims → back, fresh `CacheDB` per step. |
 | `mev_searchPoolSandwich` | blocking | Single-pool sandwich variant. |
+| `mev_searchGreedyFlash` | blocking | Greedy allocation of one flash-borrow across N parallel alternative chains. |
 | `mev_simulateBackrun` | blocking | Apply RLP-decoded victim txs (commit), then flash-arb search on the post-victim state. |
 | `mev_createAccessList` | blocking | Like `eth_createAccessList` but honours state + block overrides. Two-pass with `AccessListInspector`. |
 | `mev_backrunCreateAccessList` | blocking | Access list after applying victim txs. |
 | `mev_sandwichAccessList` | blocking | Access list for the full front + victims + back pipeline. |
 | `mev_nextBaseFee` | non-blocking | EIP-1559 next-block base fee from current header. |
 
-### Request shapes
+### Full spec
 
-Types live in `src/rpc/types.rs`. They serialise as `camelCase` JSON; `U256` amounts come over the wire as decimal strings; the `selector` field uses hex.
-
-A flash-arb request looks roughly like:
-
-```jsonc
-{
-  "operator":     "0x0000000000000000000000000000000000000001",
-  "mevContract":  "0x...",            // address where RouteSimulatorV2 bytecode is overridden in
-  "stateBlock":   "latest",
-  "blockOverride": { "number": "...", "timestamp": "...", "baseFee": "..." },
-  "stateOverride": {                  // bytecode + balances + storage diff
-    "0x...": { "code": "0x...", "balance": "100000000000000000000" }
-  },
-  "routes": [
-    {
-      "hops": [ /* Hop[] — same struct as RouteSimulatorV2.sol */ ],
-      "borrowMin": "1000000000",
-      "borrowMax": "1000000000000000000",
-      "strategy":  "BinarySearch",
-      "timeoutMs": 200
-    }
-  ]
-}
-```
-
-See `src/rpc/types.rs` (`SearchFlashArbitrageRequest`, `ArbRouteRequest`, `BlockOverride`, etc.) for the canonical shapes — the test module at the bottom of that file has JSON fixtures for every request / response type.
+Per-method request / response schemas, JSON-RPC examples, error semantics, deadline behaviour, and common-type definitions (`RpcHop`, `BlockOverride`, `VictimTx`, `SearchStrategy`, `SearchDiagnostics`, `SandwichDiagnostics`, the DEX enum, …) live in **[`docs/RPC.md`](docs/RPC.md)**. Source of truth: `src/rpc/mev_api.rs` (the jsonrpsee `#[rpc]` trait) and `src/rpc/types.rs` (the request / response structs — every type has a round-trip JSON fixture in its `#[cfg(test)] mod tests`).
 
 ## Search algorithms
 
